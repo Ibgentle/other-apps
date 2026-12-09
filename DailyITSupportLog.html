@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily IT Support Log</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--accent:#38bdf8;--text:#e2e8f0;--muted:#94a3b8;--ok:#22c55e;--warn:#f59e0b}
+  *{box-sizing:border-box;font-family:Inter,Segoe UI,system-ui,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--text);padding:16px}
+  h1{margin:0 0 4px;font-size:22px} p.sub{margin:0 0 16px;color:var(--muted);font-size:13px}
+ .grid{display:grid;grid-template-columns:1fr;gap:12px;max-width:1100px;margin:0 auto}
+  @media(min-width:800px){.grid{grid-template-columns:320px 1fr}}
+ .card{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+  label{font-size:12px;color:var(--muted);display:block;margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:var(--text);outline:none}
+  textarea{resize:vertical;min-height:70px}
+  button{background:var(--accent);color:#000;border:0;padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer;width:100%;margin-top:12px}
+  button.sec{background:#334155;color:var(--text)}
+ .stats{display:flex;gap:8px;margin-bottom:12px}
+ .stat{flex:1;background:#0f172a;border-radius:12px;padding:10px;text-align:center}
+ .stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--muted);text-align:left;font-weight:600;padding:8px;border-bottom:1px solid #334155}
+  td{padding:8px;border-bottom:1px solid #1e293b;vertical-align:top}
+ .badge{padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+ .Network{background:#38bdf833;color:#38bdf8}.Software{background:#a78bfa33;color:#a78bfa}
+ .Hardware{background:#fbbf2433;color:#fbbf24}.User{background:#22c55e33;color:#22c55e}
+ .actions{display:flex;gap:6px}
+ .actions button{padding:6px 8px;width:auto;font-size:11px;margin:0}
+  #search{margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="card">
+    <h1>IT Support Log</h1>
+    <p class="sub">For WILBIASE / Daily tasks - saves offline</p>
+
+    <label>Date</label><input type="date" id="date">
+    <label>Ticket / Client</label><input type="text" id="ticket" placeholder="e.g. TCKT-102 / Mrs Bello">
+    <label>Category</label>
+    <select id="cat">
+      <option>Network</option><option>Software</option><option>Hardware</option><option>User Support</option><option>Server</option>
+    </select>
+    <label>Issue</label><textarea id="issue" placeholder="What was reported?"></textarea>
+    <label>Resolution / Action Taken</label><textarea id="resolution" placeholder="What did you do?"></textarea>
+    <label>Time Spent (mins)</label><input type="number" id="time" placeholder="30">
+    <label>Status</label>
+    <select id="status"><option>Resolved</option><option>Pending</option><option>Escalated</option></select>
+
+    <button onclick="saveLog()">+ Add to Log</button>
+    <button class="sec" onclick="exportCSV()">Export CSV for Manager</button>
+    <button class="sec" onclick="clearAll()">Clear All</button>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b><span>Total Today</span></div>
+      <div class="stat"><b id="sTime">0m</b><span>Time Logged</span></div>
+      <div class="stat"><b id="sPend">0</b><span>Pending</span></div>
+    </div>
+    <input id="search" placeholder="Search ticket, client, issue..." oninput="render()">
+    <div style="overflow:auto">
+      <table id="logTable">
+        <thead><tr><th>Date</th><th>Ticket</th><th>Category</th><th>Issue → Resolution</th><th>Time</th><th>Status</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let logs = JSON.parse(localStorage.getItem('it_logs')||'[]');
+document.getElementById('date').valueAsDate = new Date();
+
+function saveLog(){
+  const entry = {
+    id: Date.now(),
+    date: document.getElementById('date').value,
+    ticket: document.getElementById('ticket').value || 'General',
+    cat: document.getElementById('cat').value,
+    issue: document.getElementById('issue').value,
+    resolution: document.getElementById('resolution').value,
+    time: parseInt(document.getElementById('time').value)||0,
+    status: document.getElementById('status').value
+  };
+  if(!entry.issue) return alert('Add at least the Issue');
+  logs.unshift(entry);
+  localStorage.setItem('it_logs', JSON.stringify(logs));
+  document.getElementById('issue').value='';document.getElementById('resolution').value='';
+  document.getElementById('ticket').value='';document.getElementById('time').value='';
+  render();
+}
+
+function render(){
+  const q = document.getElementById('search').value.toLowerCase();
+  const tbody = document.querySelector('#logTable tbody');
+  tbody.innerHTML='';
+  let totalTime=0, pend=0;
+  logs.filter(l=> (l.ticket+l.issue+l.resolution).toLowerCase().includes(q)).forEach(l=>{
+    totalTime+=l.time; if(l.status!=='Resolved') pend++;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${l.date}</td>
+      <td><b>${l.ticket}</b></td>
+      <td><span class="badge ${l.cat}">${l.cat}</span></td>
+      <td><div style="color:var(--muted)">${l.issue}</div><div style="margin-top:4px">${l.resolution||'<i style=color:#475569>no res yet</i>'}</div></td>
+      <td>${l.time}m</td>
+      <td>${l.status}</td>
+      <td class="actions"><button class="sec" onclick="delLog(${l.id})">X</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('sTotal').textContent=logs.length;
+  document.getElementById('sTime').textContent=totalTime+'m';
+  document.getElementById('sPend').textContent=pend;
+}
+
+function delLog(id){ logs=logs.filter(l=>l.id!==id); localStorage.setItem('it_logs', JSON.stringify(logs)); render(); }
+function clearAll(){ if(confirm('Delete all logs?')){ logs=[]; localStorage.removeItem('it_logs'); render(); } }
+function exportCSV(){
+  let csv="Date,Ticket,Category,Issue,Resolution,Time,Status\n";
+  logs.forEach(l=>{ csv+=`"${l.date}","${l.ticket.replace(/"/g,'""')}","${l.cat}","${l.issue.replace(/"/g,'""')}","${l.resolution.replace(/"/g,'""')}",${l.time},${l.status}\n`; });
+  const blob=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`support-log-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+render();
+</script>
+</body>
+</html>
